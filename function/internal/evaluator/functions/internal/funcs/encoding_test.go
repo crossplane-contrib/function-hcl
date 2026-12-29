@@ -119,12 +119,17 @@ func TestBase64Encode(t *testing.T) {
 func TestBase64Gzip(t *testing.T) {
 	tests := []struct {
 		String cty.Value
-		Want   cty.Value
+		Want   []cty.Value // any of these is accepted
 		Err    bool
 	}{
 		{
 			cty.StringVal("test"),
-			cty.StringVal("H4sIAAAAAAAA/ypJLS4BAAAA//8BAAD//wx+f9gEAAAA"),
+			[]cty.Value{
+				// Go <= 1.26 compress/flate output
+				cty.StringVal("H4sIAAAAAAAA/ypJLS4BAAAA//8BAAD//wx+f9gEAAAA"),
+				// Go >= 1.27 compress/flate output (same decompressed data)
+				cty.StringVal("H4sIAAAAAAAA/wAEAPv/dGVzdAAAAP//AwAMfn/YBAAAAA=="),
+			},
 			false,
 		},
 	}
@@ -142,9 +147,12 @@ func TestBase64Gzip(t *testing.T) {
 				t.Fatalf("unexpected error: %s", err)
 			}
 
-			if !got.RawEquals(test.Want) {
-				t.Errorf("wrong result\ngot:  %#v\nwant: %#v", got, test.Want)
+			for _, want := range test.Want {
+				if got.RawEquals(want) {
+					return
+				}
 			}
+			t.Errorf("wrong result\ngot:  %#v\nwant one of: %#v", got, test.Want)
 		})
 	}
 }
